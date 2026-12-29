@@ -99,38 +99,39 @@ namespace ODM101Draft
 
         [Header("Variant & Scale")]
         public bool isColossal;
+        public bool isAbnormal;
         public float basePrefabHeight = 45f;
 
         [Header("Target & Movement")]
         public TargetBehavior targetBehavior = TargetBehavior.AttackTower;
         public Transform targetLandmark;
-        public float moveSpeed = 3.4f;
+        public float moveSpeed = 4.0f;
         public float stopDistanceFromTarget = 38f;
         public float huntStopDistance = 26f;
         public float huntAttackRange = 40f;
-        public float turnSpeed = 1.4f;
+        public float turnSpeed = 1.6f;
 
-        [Header("Combat State Machine (Rebalanced)")]
+        [Header("Combat State Machine (Rebalanced +15~20% Pressure)")]
         public float meleeAttackRange = 36f;
-        public float meleeDamage = 15f;
-        public float windupDuration = 1.35f;
+        public float meleeDamage = 18f;
+        public float windupDuration = 1.20f;
         public float attackDuration = 0.35f;
-        public float recoverDuration = 1.35f;
-        public float attackCooldownMin = 4.5f;
-        public float attackCooldownMax = 5.5f;
+        public float recoverDuration = 1.15f;
+        public float attackCooldownMin = 3.8f;
+        public float attackCooldownMax = 4.7f;
 
         [Header("Colossal Steam Blast")]
-        public float steamWindupDuration = 2.0f;
+        public float steamWindupDuration = 1.85f;
         public float steamBlastRadius = 38f;
-        public float steamBlastDamage = 15f;
+        public float steamBlastDamage = 18f;
         public float steamBlastKnockback = 30f;
-        public float steamBlastCooldownMin = 10.0f;
-        public float steamBlastCooldownMax = 12.0f;
+        public float steamBlastCooldownMin = 8.5f;
+        public float steamBlastCooldownMax = 10.5f;
 
         [Header("Tower Siege Attack")]
-        public float towerAttackInterval = 3.0f;
-        public float towerDamageRegular = 15f;
-        public float towerDamageColossal = 40f;
+        public float towerAttackInterval = 2.55f;
+        public float towerDamageRegular = 18f;
+        public float towerDamageColossal = 47f;
 
         [Header("Heavy Stomp Gait Animation")]
         public float strideFrequency = 1.65f;
@@ -358,31 +359,55 @@ namespace ODM101Draft
             }
         }
 
-        public void ConfigureVariant(float targetHeightMeters, bool colossal, Color skinColor, Color muscleColor)
+        public void ConfigureVariant(
+            float targetHeightMeters,
+            bool colossal,
+            Color skinColor,
+            Color muscleColor,
+            bool abnormal = false,
+            float speedMultiplier = 1f)
         {
             isColossal = colossal;
+            isAbnormal = !colossal && abnormal;
+
             float scaleFactor = targetHeightMeters / Mathf.Max(1f, basePrefabHeight);
             transform.localScale = Vector3.one * scaleFactor;
 
-            strideFrequency = colossal ? 1.05f : Mathf.Lerp(1.85f, 1.45f, Mathf.InverseLerp(52f, 68f, targetHeightMeters));
-            moveSpeed = colossal ? 2.4f : Mathf.Lerp(3.8f, 3.0f, Mathf.InverseLerp(52f, 68f, targetHeightMeters));
-            stopDistanceFromTarget = colossal ? 54f : 38f;
-            stareRange = colossal ? 82f : 55f;
+            float heightT = Mathf.InverseLerp(50f, 70f, targetHeightMeters);
+            float baseStride = colossal ? 1.15f : Mathf.Lerp(2.05f, 1.62f, heightT);
+            float baseMove = colossal ? 2.8f : Mathf.Lerp(4.45f, 3.55f, heightT);
 
-            // Rebalanced combat tuning by giant class
+            // Slight random speed variation (caller passes ~0.92..1.08), plus faster sprint for Abnormals
+            float clampedSpeedMul = Mathf.Clamp(speedMultiplier, 0.80f, 1.40f);
+            float abnormalSpeedBoost = isAbnormal ? 1.22f : 1.0f;
+
+            strideFrequency = baseStride * (isAbnormal ? 1.24f : 1.0f) * Mathf.Lerp(0.95f, 1.06f, Mathf.InverseLerp(0.85f, 1.15f, clampedSpeedMul));
+            moveSpeed = baseMove * clampedSpeedMul * abnormalSpeedBoost;
+            turnSpeed = colossal ? 1.35f : (isAbnormal ? 2.35f : 1.65f);
+            stopDistanceFromTarget = colossal ? 54f : (isAbnormal ? 34f : 38f);
+            stareRange = colossal ? 82f : (isAbnormal ? 64f : 55f);
+
+            // Slightly stronger combat tuning (+15%~20% pressure while staying fair and clearable)
             meleeAttackRange = colossal ? 58f : (targetBehavior == TargetBehavior.HuntPlayer ? huntAttackRange : 36f);
-            meleeDamage = colossal ? 25f : 15f;
-            windupDuration = colossal ? 1.6f : 1.35f;
-            attackCooldownMin = 4.5f;
-            attackCooldownMax = 5.5f;
-            steamWindupDuration = 2.0f;
+            meleeDamage = colossal ? 29f : (isAbnormal ? 19f : 18f);
+            windupDuration = colossal ? 1.45f : (isAbnormal ? 1.12f : 1.20f);
+            recoverDuration = isAbnormal ? 1.05f : 1.15f;
+            attackCooldownMin = isAbnormal ? 3.5f : 3.8f;
+            attackCooldownMax = isAbnormal ? 4.3f : 4.7f;
+            steamWindupDuration = 1.85f;
             steamBlastRadius = 38f;
-            steamBlastDamage = 15f;
+            steamBlastDamage = 18f;
             steamBlastKnockback = 30f;
-            steamBlastCooldownMin = 10.0f;
-            steamBlastCooldownMax = 12.0f;
-            towerDamageRegular = 15f;
-            towerDamageColossal = 40f;
+            steamBlastCooldownMin = 8.5f;
+            steamBlastCooldownMax = 10.5f;
+            towerAttackInterval = colossal ? 2.65f : (isAbnormal ? 2.25f : 2.55f);
+            towerDamageRegular = isAbnormal ? 20f : 18f;
+            towerDamageColossal = 47f;
+
+            // Give Abnormals a more energetic, unsettling stride posture
+            bodySwayAngle = isAbnormal ? 7.6f : 5.4f;
+            bodyBobAmplitude = isAbnormal ? 1.12f : 0.85f;
+            limbSwingAngle = isAbnormal ? 36f : 28f;
 
             ApplyToneVariation(skinRenderers, skinColor);
             ApplyToneVariation(muscleRenderers, muscleColor);
@@ -621,7 +646,9 @@ namespace ODM101Draft
             }
 
             // 2. Check melee player engagement (requires global player Attack Token; excludes rear nape blind spot)
-            if (_meleeCooldownTimer <= 0f && IsPlayerWithinDistance(meleeAttackRange, true))
+            // Abnormals focus aggressively on rushing Tokyo Tower, only swatting the player when very close.
+            float effectivePlayerEngageRange = isAbnormal ? meleeAttackRange * 0.78f : meleeAttackRange;
+            if (_meleeCooldownTimer <= 0f && IsPlayerWithinDistance(effectivePlayerEngageRange, true))
             {
                 if (TryAcquirePlayerAttackToken(this))
                 {
@@ -646,12 +673,14 @@ namespace ODM101Draft
 
                 if (dist > stopDistanceFromTarget)
                 {
-                    transform.position += transform.forward * (moveSpeed * Time.deltaTime);
+                    // Abnormals surge slightly faster when closing in on Tokyo Tower
+                    float rushMultiplier = isAbnormal ? Mathf.Lerp(1.12f, 1.0f, Mathf.Clamp01((dist - 55f) / 110f)) : 1.0f;
+                    transform.position += transform.forward * (moveSpeed * rushMultiplier * Time.deltaTime);
                     moving = true;
                 }
                 else if (_towerAttackTimer <= 0f)
                 {
-                    StartWindup(PendingAttackKind.TowerSmash, 0.75f);
+                    StartWindup(PendingAttackKind.TowerSmash, isAbnormal ? 0.62f : 0.72f);
                     return;
                 }
             }
@@ -689,7 +718,7 @@ namespace ODM101Draft
         {
             _stateTimer -= Time.deltaTime;
             float total = _pendingAttack == PendingAttackKind.ColossalSteamBlast ? steamWindupDuration
-                        : (_pendingAttack == PendingAttackKind.TowerSmash ? 0.75f : windupDuration);
+                        : (_pendingAttack == PendingAttackKind.TowerSmash ? (isAbnormal ? 0.62f : 0.72f) : windupDuration);
             float k = 1f - Mathf.Clamp01(_stateTimer / Mathf.Max(0.05f, total));
 
             // Turn gradually toward target during windup
@@ -918,9 +947,10 @@ namespace ODM101Draft
             {
                 float swayZ = sin * bodySwayAngle * speedScale;
                 float bobY = stompLift * bodyBobAmplitude * speedScale;
-                float forwardLean = moving ? (isColossal ? 4.5f : 5.5f) : 0f;
+                float forwardLean = moving ? (isColossal ? 4.5f : (isAbnormal ? 11.5f : 5.5f)) : 0f;
+                float abnormalYaw = (moving && isAbnormal) ? Mathf.Sin(_gaitPhase * 0.5f) * 6.5f : 0f;
                 visualRoot.localPosition = _visualBaseLocalPos + new Vector3(0f, bobY, 0f);
-                visualRoot.localRotation = Quaternion.Euler(forwardLean, 0f, swayZ);
+                visualRoot.localRotation = Quaternion.Euler(forwardLean, abnormalYaw, swayZ);
             }
 
             float legAngle = sin * limbSwingAngle * speedScale;

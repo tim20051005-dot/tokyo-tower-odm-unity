@@ -14522,8 +14522,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1.25
-  m_Text: "\u5340\u57DF\u6DE8\u7A7A\uFF01\n<size=22>\u6309 R \u9375\u91CD\u65B0\u751F\u6210
-    3 \u96BB\u5DE8\u4EBA</size>"
+  m_Text: "\u5340\u57DF\u6DE8\u7A7A\uFF01\n<size=22>\u6309 R \u9375\u91CD\u65B0\u6311\u6230</size>"
 --- !u!222 &778891316
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -21253,7 +21252,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\u5269\u9918\u5DE8\u4EBA: 6"
+  m_Text: "\u5269\u9918\u5DE8\u4EBA\uFF1A8 / 8"
 --- !u!222 &934162709
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -22821,6 +22820,14 @@ MonoBehaviour:
   colossalFaceMaterial: {fileID: 2100000, guid: fc34715a28c26ab43a28a92b889d9442, type: 2}
   enemiesParent: {fileID: 1821510300}
   taipei101Target: {fileID: 192006971}
+  totalGiantCount: 8
+  includeColossalGiant: 1
+  abnormalGiantCount: 2
+  spawnMinRadius: 80
+  spawnMaxRadius: 220
+  minGiantSpacing: 25
+  minPlayerSpawnClearance: 38
+  useRadialRingSpawn: 1
   regularSpawnPositions:
   - {x: -62, y: 0, z: -154}
   - {x: 64, y: 0, z: -150}
@@ -22829,8 +22836,8 @@ MonoBehaviour:
   - {x: 6, y: 0, z: -112}
   regularSpawnBehaviors: 0100000001000000000000000000000001000000
   colossalSpawnPosition: {x: -12, y: 0, z: -46}
-  minRegularHeight: 52
-  maxRegularHeight: 68
+  minRegularHeight: 50
+  maxRegularHeight: 70
   colossalHeight: 105
   groundRaycastStartHeight: 260
   groundRaycastMaxDistance: 400
@@ -26367,13 +26374,18 @@ MonoBehaviour:
   requestTimeoutSeconds: 8
   odmController: {fileID: 367137065}
   proceduralAudio: {fileID: 367137069}
+  lightingController: {fileID: 1175124178}
   weatherRainPS: {fileID: 852138254}
   windLinearFactor: 0.85
   windQuadraticFactor: 0.016
-  clearFogMeanFreePath: 2800
-  rainFogMeanFreePath: 460
-  typhoonFogMeanFreePath: 185
+  weatherLerpSpeed: 1.6
   fogLerpSpeed: 1.8
+  autoCycleStageDuration: 18
+  autoCycleBlendDuration: 6
+  clearFogMeanFreePath: 2800
+  drizzleFogMeanFreePath: 540
+  stormFogMeanFreePath: 185
+  duskFogMeanFreePath: 165
 --- !u!114 &1175124178
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26390,6 +26402,7 @@ MonoBehaviour:
   skyAndFogVolume: {fileID: 432432460}
   tokyoTowerSpotlight: {fileID: 957321511}
   tokyoTowerWarmGlowLight: {fileID: 1079194909}
+  lightingTransitionSpeed: 2.2
 --- !u!1 &1175448023
 GameObject:
   m_ObjectHideFlags: 0
@@ -31276,7 +31289,8 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1.32
-  m_Text: "\u300C2026\u5E74\uFF0C\u829D\u516C\u5712\u5730\u5E95\u7A81\u767C\u7570\u5E38\u84B8\u6C23\u53CD\u61C9\u3002\u516D\u96BB\u672A\u77E5\u4F86\u6E90\u7684\u5DE8\u4EBA\u7A81\u7834\u5C01\u9396\u7DDA\uFF0C\u5176\u4E2D\u4E00\u96BB\u9AD8\u9054
+  m_Text: "\u300C2026\u5E74\uFF0C\u829D\u516C\u5712\u5730\u5E95\u7A81\u767C\u7570\u5E38\u84B8\u6C23\u53CD\u61C9\u3002\u5171
+    8 \u96BB\u672A\u77E5\u4F86\u6E90\u7684\u5DE8\u4EBA\u7A81\u7834\u5C01\u9396\u7DDA\uFF0C\u5176\u4E2D\u4E00\u96BB\u9AD8\u9054
     105 \u516C\u5C3A\u7684\u8D85\u5927\u578B\u500B\u9AD4\u6B63\u671D\u6771\u4EAC\u9435\u5854\u903C\u8FD1\u3002\u300D"
 --- !u!222 &1508744863
 CanvasRenderer:
@@ -38572,7 +38586,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\u6A21\u5F0F\uFF1ALIVE \u5373\u6642  \uFF5C  [T] \u5207\u63DBDemo\u5929\u6C23"
+  m_Text: "\u6A21\u5F0F\uFF1ALIVE \u5373\u6642  \uFF5C  [T] \u5207\u63DB\u5929\u6C23"
 --- !u!222 &1876420120
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -39766,8 +39780,8 @@ MonoBehaviour:
     |  WASD\uFF1A\u79FB\u52D5\n\u6309\u4F4F\u53F3\u9375\uFF1A\u96D9\u92FC\u7D22 
     |  Q / E\uFF1A\u5DE6 / \u53F3\u92FC\u7D22\n\u5DE6\u9375\uFF1A\u96D9\u5200\u63EE\u780D
     / \u9396\u5B9A\u5F8C\u9838\u5FC5\u6BBA\u65AC\nSpace\uFF1A\u5674\u6C23\u52A0\u901F 
-    |  [ / ]\uFF1A\u8ABF\u6574\u9748\u654F\u5EA6\nR\uFF1A\u91CD\u7F6E 6 \u96BB\u5DE8\u4EBA 
-    |  ESC\uFF1A\u6E38\u6A19"
+    |  [ / ]\uFF1A\u8ABF\u6574\u9748\u654F\u5EA6\nR\uFF1A\u91CD\u7F6E 8 \u96BB\u5DE8\u4EBA 
+    |  T\uFF1A\u5929\u6C23  |  ESC\uFF1A\u6E38\u6A19"
 --- !u!222 &1954513127
 CanvasRenderer:
   m_ObjectHideFlags: 0

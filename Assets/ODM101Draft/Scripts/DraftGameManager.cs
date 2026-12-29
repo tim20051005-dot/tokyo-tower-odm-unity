@@ -22,19 +22,31 @@ namespace ODM101Draft
             DefeatTower
         }
 
-        [Header("Spawning (5 Regular 52-68m + 1 Colossal 105m = 6 Giants: 3 HuntPlayer + 3 AttackTower)")]
+        [Header("Spawning (Default 8 Giants: 1 Colossal 105m + 7 Regular/Abnormal in 80-220m Ring)")]
         public GameObject giantPrefab;
         public Material colossalFaceMaterial;
         public Transform enemiesParent;
         public Transform taipei101Target;
 
+        [Min(1)] public int totalGiantCount = 8;
+        public bool includeColossalGiant = true;
+        [Min(0)] public int abnormalGiantCount = 2;
+        public float spawnMinRadius = 80f;
+        public float spawnMaxRadius = 220f;
+        public float minGiantSpacing = 25f;
+        public float minPlayerSpawnClearance = 38f;
+        public bool useRadialRingSpawn = true;
+
+        [Header("Legacy Fixed Spawn Fallbacks (Used Only When Radial Ring Spawn Is Off)")]
         public Vector3[] regularSpawnPositions =
         {
-            new Vector3(-62f, 0f, -154f), // Giant_01 (HuntPlayer, ~98m front-left of Player)
-            new Vector3( 64f, 0f, -150f), // Giant_02 (HuntPlayer, ~102m front-right of Player)
-            new Vector3(-76f, 0f,  -82f), // Giant_03 (AttackTower, left flank)
-            new Vector3( 78f, 0f,  -78f), // Giant_04 (AttackTower, right flank)
-            new Vector3(  6f, 0f, -112f)  // Giant_05 (HuntPlayer, ~118m center-front of Player)
+            new Vector3(-62f, 0f, -154f),
+            new Vector3( 64f, 0f, -150f),
+            new Vector3(-76f, 0f,  -82f),
+            new Vector3( 78f, 0f,  -78f),
+            new Vector3(  6f, 0f, -112f),
+            new Vector3(-135f, 0f,  48f),
+            new Vector3( 138f, 0f,  42f)
         };
 
         public GiantEnemy.TargetBehavior[] regularSpawnBehaviors =
@@ -43,12 +55,14 @@ namespace ODM101Draft
             GiantEnemy.TargetBehavior.HuntPlayer,
             GiantEnemy.TargetBehavior.AttackTower,
             GiantEnemy.TargetBehavior.AttackTower,
-            GiantEnemy.TargetBehavior.HuntPlayer
+            GiantEnemy.TargetBehavior.HuntPlayer,
+            GiantEnemy.TargetBehavior.AttackTower,
+            GiantEnemy.TargetBehavior.AttackTower
         };
 
-        public Vector3 colossalSpawnPosition = new Vector3(-12f, 0f, -46f);
-        public float minRegularHeight = 52f;
-        public float maxRegularHeight = 68f;
+        public Vector3 colossalSpawnPosition = new Vector3(-18f, 0f, -92f);
+        public float minRegularHeight = 50f;
+        public float maxRegularHeight = 70f;
         public float colossalHeight = 105f;
         public float groundRaycastStartHeight = 260f;
         public float groundRaycastMaxDistance = 400f;
@@ -91,13 +105,14 @@ namespace ODM101Draft
 
         public int KillCount { get; private set; }
         public int RemainingCount => _aliveGiants.Count;
-        public int TotalWaveGiants { get; private set; } = 6;
+        public int TotalWaveGiants { get; private set; } = 8;
         public float CurrentTowerHP { get; private set; }
         public float MaxTowerHP => maxTowerHP;
         public float TowerHPNormalized => maxTowerHP > 0f ? Mathf.Clamp01(CurrentTowerHP / maxTowerHP) : 0f;
         public float MatchElapsedSeconds { get; private set; }
 
         private readonly List<GiantEnemy> _aliveGiants = new List<GiantEnemy>();
+        private readonly List<GiantEnemy> _spawnedGiants = new List<GiantEnemy>();
 
         private static readonly string[] StoryPageTitles =
         {
@@ -106,19 +121,27 @@ namespace ODM101Draft
             "【最終防衛指令】"
         };
 
-        private static readonly string[] StoryPageBodies =
-        {
-            "「2026年，芝公園地底突發異常蒸氣反應。六隻未知來源的巨人突破封鎖線，其中一隻高達 105 公尺的超大型個體正朝東京鐵塔逼近。」",
-            "「受東京當下真實氣流與天候影響，高空側風將直接干擾立體機動航線。請留意左側即時氣象數據，善用鋼索與噴氣修正飛行軌跡。」",
-            "「你是最後一名駐守港區的立體機動隊員。鎖定巨人後頸弱點予以斬殺（擊殺可回復體力），在東京鐵塔倒塌前淨空全區！」"
-        };
-
         private static readonly Color[] StoryTitleColors =
         {
             new Color(1.0f, 0.45f, 0.36f, 1f),
             new Color(0.40f, 0.90f, 1.0f, 1f),
             new Color(1.0f, 0.84f, 0.36f, 1f)
         };
+
+        private string GetStoryPageBody(int index)
+        {
+            int actualTotal = TotalWaveGiants > 0 ? TotalWaveGiants : Mathf.Max(1, totalGiantCount);
+            int colossalMeters = Mathf.RoundToInt(colossalHeight);
+            switch (index)
+            {
+                case 0:
+                    return $"「2026年，芝公園地底突發異常蒸氣反應。共 {actualTotal} 隻未知來源的巨人突破封鎖線，其中一隻高達 {colossalMeters} 公尺的超大型個體正朝東京鐵塔逼近。」";
+                case 1:
+                    return "「受東京當下真實氣流與天候影響，高空側風與能見度將直接干擾立體機動航線。請留意左側氣象數據（按 T 可切換多種天氣），善用鋼索與噴氣修正飛行軌跡。」";
+                default:
+                    return "「你是最後一名駐守港區的立體機動隊員。鎖定巨人後頸弱點予以斬殺（擊殺可回復體力），優先攔截突進奇行種，在東京鐵塔倒塌前淨空全區！」";
+            }
+        }
 
         private int _storyPageIndex;
         private float _storyVisibleChars;
@@ -255,7 +278,7 @@ namespace ODM101Draft
 
         public void ShowStoryPage(int index)
         {
-            _storyPageIndex = Mathf.Clamp(index, 0, StoryPageBodies.Length - 1);
+            _storyPageIndex = Mathf.Clamp(index, 0, StoryPageTitles.Length - 1);
             _storyVisibleChars = 0f;
             _storyTypingComplete = false;
 
@@ -267,7 +290,7 @@ namespace ODM101Draft
 
             if (storyPageIndicatorText != null)
             {
-                storyPageIndicatorText.text = $"{_storyPageIndex + 1} / {StoryPageBodies.Length}";
+                storyPageIndicatorText.text = $"{_storyPageIndex + 1} / {StoryPageTitles.Length}";
             }
 
             if (storyBodyText != null)
@@ -280,7 +303,7 @@ namespace ODM101Draft
                 storyClickHintText.text = "點擊畫面可立即顯示整段";
             }
 
-            bool isLastPage = _storyPageIndex >= StoryPageBodies.Length - 1;
+            bool isLastPage = _storyPageIndex >= StoryPageTitles.Length - 1;
             if (startButtonLabelText != null)
             {
                 startButtonLabelText.text = isLastPage ? "開始出擊" : "下一頁  ▶";
@@ -310,7 +333,7 @@ namespace ODM101Draft
                 return;
             }
 
-            string fullText = StoryPageBodies[_storyPageIndex];
+            string fullText = GetStoryPageBody(_storyPageIndex);
             _storyVisibleChars += Time.unscaledDeltaTime * Mathf.Max(10f, typewriterCharsPerSecond);
             int count = Mathf.Min(fullText.Length, Mathf.FloorToInt(_storyVisibleChars));
             storyBodyText.text = fullText.Substring(0, count);
@@ -327,8 +350,9 @@ namespace ODM101Draft
             if (CurrentState != MatchState.ReadyToStart) return;
             if (!_storyTypingComplete && storyBodyText != null)
             {
-                storyBodyText.text = StoryPageBodies[_storyPageIndex];
-                _storyVisibleChars = StoryPageBodies[_storyPageIndex].Length;
+                string fullText = GetStoryPageBody(_storyPageIndex);
+                storyBodyText.text = fullText;
+                _storyVisibleChars = fullText.Length;
                 _storyTypingComplete = true;
                 if (storyClickHintText != null) storyClickHintText.text = "";
             }
@@ -338,7 +362,7 @@ namespace ODM101Draft
         {
             if (CurrentState != MatchState.ReadyToStart) return;
 
-            if (_storyPageIndex < StoryPageBodies.Length - 1)
+            if (_storyPageIndex < StoryPageTitles.Length - 1)
             {
                 ShowStoryPage(_storyPageIndex + 1);
             }
@@ -444,6 +468,15 @@ namespace ODM101Draft
             _aliveGiants.Clear();
             KillCount = 0;
 
+            // When radial ring spawn is enabled and prefab is assigned, replace pre-placed active giants
+            // with the full configured wave (default 8 giants: 1 Colossal + 7 Regular/Abnormal)
+            if (useRadialRingSpawn && giantPrefab != null)
+            {
+                ClearActiveGiants();
+                SpawnWave();
+                return;
+            }
+
             if (enemiesParent != null)
             {
                 GiantEnemy[] existing = enemiesParent.GetComponentsInChildren<GiantEnemy>(false);
@@ -456,8 +489,9 @@ namespace ODM101Draft
                 }
             }
 
-            if (_aliveGiants.Count == 0)
+            if (_aliveGiants.Count == 0 || (giantPrefab != null && _aliveGiants.Count != Mathf.Max(1, totalGiantCount)))
             {
+                ClearActiveGiants();
                 SpawnWave();
             }
             else
@@ -465,6 +499,38 @@ namespace ODM101Draft
                 TotalWaveGiants = _aliveGiants.Count;
                 UpdateScoreHud();
             }
+        }
+
+        private void ClearActiveGiants()
+        {
+            // Destroy all tracked spawned giants (including any still playing death dissolve)
+            for (int i = _spawnedGiants.Count - 1; i >= 0; i--)
+            {
+                GiantEnemy g = _spawnedGiants[i];
+                if (g != null)
+                {
+                    g.OnKilled -= HandleGiantKilled;
+                    Destroy(g.gameObject);
+                }
+            }
+            _spawnedGiants.Clear();
+
+            // Also destroy any pre-placed active giants under enemiesParent (preserving disabled backup giants)
+            if (enemiesParent != null)
+            {
+                for (int i = enemiesParent.childCount - 1; i >= 0; i--)
+                {
+                    GameObject childGo = enemiesParent.GetChild(i).gameObject;
+                    if (childGo.activeSelf)
+                    {
+                        GiantEnemy ge = childGo.GetComponent<GiantEnemy>();
+                        if (ge != null) ge.OnKilled -= HandleGiantKilled;
+                        Destroy(childGo);
+                    }
+                }
+            }
+
+            _aliveGiants.Clear();
         }
 
         /// <summary>
@@ -492,19 +558,7 @@ namespace ODM101Draft
             MatchElapsedSeconds = 0f;
             CurrentState = MatchState.Playing;
 
-            if (enemiesParent != null)
-            {
-                for (int i = enemiesParent.childCount - 1; i >= 0; i--)
-                {
-                    GameObject childGo = enemiesParent.GetChild(i).gameObject;
-                    if (childGo.activeSelf)
-                    {
-                        Destroy(childGo);
-                    }
-                }
-            }
-
-            _aliveGiants.Clear();
+            ClearActiveGiants();
             KillCount = 0;
             SpawnWave();
             UpdateScoreHud();
@@ -545,71 +599,287 @@ namespace ODM101Draft
             if (giantPrefab == null)
             {
                 Debug.LogWarning("[DraftGameManager] giantPrefab is not assigned.");
+                TotalWaveGiants = _aliveGiants.Count;
                 UpdateScoreHud();
                 return;
             }
 
+            int desiredTotal = Mathf.Max(1, totalGiantCount);
+            bool spawnColossal = includeColossalGiant && desiredTotal >= 1;
+            int regularCount = spawnColossal ? desiredTotal - 1 : desiredTotal;
+
+            Vector3 towerCenter = taipei101Target != null ? taipei101Target.position : Vector3.zero;
+            towerCenter.y = 0f;
             Vector3 playerRefPos = playerController != null ? playerController.transform.position : new Vector3(0f, 47f, -230f);
 
-            for (int i = 0; i < regularSpawnPositions.Length; i++)
+            float minR = Mathf.Max(20f, Mathf.Min(spawnMinRadius, spawnMaxRadius));
+            float maxR = Mathf.Max(minR + 5f, Mathf.Max(spawnMinRadius, spawnMaxRadius));
+            float spacing = Mathf.Max(10f, minGiantSpacing);
+
+            List<Vector3> placedFlatPositions = new List<Vector3>(desiredTotal);
+
+            // 1. Spawn the 105m Colossal Titan first in the 80m-220m ring (heroically positioned on the player-facing side of Tokyo Tower)
+            if (spawnColossal)
             {
-                Vector3 pos = SnapToRealGround(regularSpawnPositions[i]);
-                GiantEnemy.TargetBehavior behavior = (regularSpawnBehaviors != null && i < regularSpawnBehaviors.Length)
-                    ? regularSpawnBehaviors[i]
-                    : GiantEnemy.TargetBehavior.AttackTower;
+                Vector3 colFlatPos = useRadialRingSpawn
+                    ? PickColossalRadialPosition(towerCenter, playerRefPos, minR, maxR, spacing, placedFlatPositions)
+                    : new Vector3(colossalSpawnPosition.x, 0f, colossalSpawnPosition.z);
+
+                placedFlatPositions.Add(colFlatPos);
+                Vector3 colPos = SnapToRealGround(colFlatPos);
+
+                // Angle ColossalGiant ~3/4 toward player on start so its massive exposed muscle torso & 3D scanned face face the camera
+                Quaternion colRot = GetFacingPointRotation(colPos, playerRefPos + new Vector3(36f, 0f, 0f));
+                GameObject colossalGo = Instantiate(giantPrefab, colPos, colRot, enemiesParent);
+                colossalGo.name = "ColossalGiant";
+
+                GiantEnemy colossal = colossalGo.GetComponent<GiantEnemy>();
+                if (colossal != null)
+                {
+                    colossal.targetBehavior = GiantEnemy.TargetBehavior.AttackTower;
+                    Color colSkin = new Color(0.62f, 0.28f, 0.26f, 1f);
+                    Color colMuscle = new Color(0.54f, 0.22f, 0.20f, 1f);
+                    colossal.ConfigureVariant(colossalHeight, true, colSkin, colMuscle, false, 1f);
+                    if (colossalFaceMaterial != null && colossal.scannedFaceRenderer != null)
+                    {
+                        colossal.scannedFaceRenderer.sharedMaterial = colossalFaceMaterial;
+                    }
+                    RegisterGiant(colossal);
+                }
+            }
+
+            // 2. Pick which regular giants become Abnormals (randomly 2 out of 7 by default)
+            HashSet<int> abnormalIndices = PickRandomAbnormalIndices(regularCount, Mathf.Clamp(abnormalGiantCount, 0, regularCount));
+            float baseRingAngleOffset = Random.Range(0f, 360f);
+
+            // 3. Spawn regular & abnormal giants radially scattered in 80m~220m ring with >= 25m spacing
+            int nonAbnormalOrder = 0;
+            for (int i = 0; i < regularCount; i++)
+            {
+                bool isAbnormal = abnormalIndices.Contains(i);
+
+                Vector3 flatPos;
+                if (useRadialRingSpawn)
+                {
+                    float sectorCenterDeg = baseRingAngleOffset + (360f / Mathf.Max(1, regularCount)) * i;
+                    float sectorHalfWidthDeg = (180f / Mathf.Max(1, regularCount)) * 0.78f;
+                    flatPos = PickRadialRingPosition(
+                        towerCenter,
+                        playerRefPos,
+                        minR,
+                        maxR,
+                        spacing,
+                        sectorCenterDeg,
+                        sectorHalfWidthDeg,
+                        placedFlatPositions
+                    );
+                }
+                else
+                {
+                    flatPos = (regularSpawnPositions != null && i < regularSpawnPositions.Length)
+                        ? new Vector3(regularSpawnPositions[i].x, 0f, regularSpawnPositions[i].z)
+                        : PickRadialRingPosition(towerCenter, playerRefPos, minR, maxR, spacing, i * (360f / Mathf.Max(1, regularCount)), 22f, placedFlatPositions);
+                }
+
+                placedFlatPositions.Add(flatPos);
+                Vector3 pos = SnapToRealGround(flatPos);
+
+                // Abnormals aggressively rush Tokyo Tower; remaining regular giants mix HuntPlayer & AttackTower
+                GiantEnemy.TargetBehavior behavior;
+                if (isAbnormal)
+                {
+                    behavior = GiantEnemy.TargetBehavior.AttackTower;
+                }
+                else
+                {
+                    behavior = (nonAbnormalOrder % 2 == 0)
+                        ? GiantEnemy.TargetBehavior.HuntPlayer
+                        : GiantEnemy.TargetBehavior.AttackTower;
+                    nonAbnormalOrder++;
+                }
 
                 Quaternion rot = behavior == GiantEnemy.TargetBehavior.HuntPlayer
                     ? GetFacingPointRotation(pos, playerRefPos)
                     : GetFacingRotation(pos);
 
                 GameObject go = Instantiate(giantPrefab, pos, rot, enemiesParent);
-                go.name = $"Giant_{i + 1:00}";
+                go.name = isAbnormal ? $"Giant_{i + 1:00}_Abnormal" : $"Giant_{i + 1:00}";
 
                 GiantEnemy giant = go.GetComponent<GiantEnemy>();
                 if (giant != null)
                 {
                     giant.targetBehavior = behavior;
-                    float height = Random.Range(minRegularHeight, maxRegularHeight);
-                    float shade = Random.Range(-0.07f, 0.07f);
-                    // Subtle rich oxblood/dark-crimson multiplier over Mat_TitanMuscleBody (matches scene look on R reset!)
-                    Color skin = new Color(
-                        Mathf.Clamp01(0.70f + shade),
-                        Mathf.Clamp01(0.36f + shade * 0.45f),
-                        Mathf.Clamp01(0.34f + shade * 0.45f),
-                        1f);
-                    Color muscle = new Color(
-                        Mathf.Clamp01(0.62f + shade),
-                        Mathf.Clamp01(0.30f + shade * 0.4f),
-                        Mathf.Clamp01(0.28f + shade * 0.4f),
-                        1f);
 
-                    giant.ConfigureVariant(height, false, skin, muscle);
+                    // Slight randomized height & speed variation; Abnormals lean slightly taller/faster with distinct crimson-amber tone
+                    float height = isAbnormal
+                        ? Random.Range(Mathf.Lerp(minRegularHeight, maxRegularHeight, 0.25f), maxRegularHeight)
+                        : Random.Range(minRegularHeight, maxRegularHeight);
+                    float speedMul = isAbnormal
+                        ? Random.Range(1.00f, 1.09f)
+                        : Random.Range(0.92f, 1.08f);
+
+                    float shade = Random.Range(-0.07f, 0.07f);
+                    Color skin = isAbnormal
+                        ? new Color(
+                            Mathf.Clamp01(0.76f + shade),
+                            Mathf.Clamp01(0.38f + shade * 0.4f),
+                            Mathf.Clamp01(0.28f + shade * 0.4f),
+                            1f)
+                        : new Color(
+                            Mathf.Clamp01(0.70f + shade),
+                            Mathf.Clamp01(0.36f + shade * 0.45f),
+                            Mathf.Clamp01(0.34f + shade * 0.45f),
+                            1f);
+                    Color muscle = isAbnormal
+                        ? new Color(
+                            Mathf.Clamp01(0.68f + shade),
+                            Mathf.Clamp01(0.31f + shade * 0.35f),
+                            Mathf.Clamp01(0.22f + shade * 0.35f),
+                            1f)
+                        : new Color(
+                            Mathf.Clamp01(0.62f + shade),
+                            Mathf.Clamp01(0.30f + shade * 0.4f),
+                            Mathf.Clamp01(0.28f + shade * 0.4f),
+                            1f);
+
+                    giant.ConfigureVariant(height, false, skin, muscle, isAbnormal, speedMul);
                     RegisterGiant(giant);
                 }
             }
 
-            Vector3 colPos = SnapToRealGround(colossalSpawnPosition);
-            // Angle ColossalGiant ~3/4 toward player on start so its massive exposed muscle torso & scanned face face the camera!
-            Quaternion colRot = GetFacingPointRotation(colPos, playerRefPos + new Vector3(36f, 0f, 0f));
-            GameObject colossalGo = Instantiate(giantPrefab, colPos, colRot, enemiesParent);
-            colossalGo.name = "ColossalGiant";
-
-            GiantEnemy colossal = colossalGo.GetComponent<GiantEnemy>();
-            if (colossal != null)
-            {
-                colossal.targetBehavior = GiantEnemy.TargetBehavior.AttackTower;
-                Color colSkin = new Color(0.62f, 0.28f, 0.26f, 1f);
-                Color colMuscle = new Color(0.54f, 0.22f, 0.20f, 1f);
-                colossal.ConfigureVariant(colossalHeight, true, colSkin, colMuscle);
-                if (colossalFaceMaterial != null && colossal.scannedFaceRenderer != null)
-                {
-                    colossal.scannedFaceRenderer.sharedMaterial = colossalFaceMaterial;
-                }
-                RegisterGiant(colossal);
-            }
-
             TotalWaveGiants = _aliveGiants.Count;
             UpdateScoreHud();
+        }
+
+        private HashSet<int> PickRandomAbnormalIndices(int regularCount, int countToPick)
+        {
+            HashSet<int> selected = new HashSet<int>();
+            if (regularCount <= 0 || countToPick <= 0) return selected;
+
+            List<int> pool = new List<int>(regularCount);
+            for (int i = 0; i < regularCount; i++) pool.Add(i);
+
+            int picks = Mathf.Min(countToPick, regularCount);
+            for (int k = 0; k < picks; k++)
+            {
+                int r = Random.Range(0, pool.Count);
+                selected.Add(pool[r]);
+                pool.RemoveAt(r);
+            }
+            return selected;
+        }
+
+        private Vector3 PickColossalRadialPosition(
+            Vector3 center,
+            Vector3 playerRefPos,
+            float minR,
+            float maxR,
+            float spacing,
+            List<Vector3> existing)
+        {
+            // Direction from Tokyo Tower toward player start (typically South / -Z), slight angular offset so Tokyo Tower stays visible behind it
+            Vector3 toPlayer = playerRefPos - center;
+            toPlayer.y = 0f;
+            float towardPlayerDeg = toPlayer.sqrMagnitude > 1f
+                ? Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg
+                : 180f;
+
+            float colMaxR = Mathf.Min(maxR, Mathf.Max(minR + 28f, minR * 1.38f));
+            return PickRadialRingPosition(center, playerRefPos, minR, colMaxR, spacing, towardPlayerDeg, 32f, existing);
+        }
+
+        private Vector3 PickRadialRingPosition(
+            Vector3 center,
+            Vector3 playerRefPos,
+            float minR,
+            float maxR,
+            float minSpacing,
+            float preferredAngleDeg,
+            float sectorHalfWidthDeg,
+            List<Vector3> existing)
+        {
+            Vector3 playerFlat = new Vector3(playerRefPos.x, 0f, playerRefPos.z);
+            float spacingSq = minSpacing * minSpacing;
+            float playerClearSq = minPlayerSpawnClearance * minPlayerSpawnClearance;
+
+            // Phase 1: Try within assigned sector for even 360-degree dispersion
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                float angleDeg = preferredAngleDeg + Random.Range(-sectorHalfWidthDeg, sectorHalfWidthDeg);
+                float radius = Mathf.Sqrt(Random.Range(minR * minR, maxR * maxR));
+                Vector3 candidate = PolarToFlatWorld(center, angleDeg, radius);
+
+                if (IsValidRadialCandidate(candidate, playerFlat, spacingSq, playerClearSq, existing))
+                {
+                    return candidate;
+                }
+            }
+
+            // Phase 2: Try anywhere in the [minR, maxR] ring while respecting minSpacing & player clearance
+            Vector3 bestFallback = PolarToFlatWorld(center, preferredAngleDeg, (minR + maxR) * 0.5f);
+            float bestMinDistSq = -1f;
+
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                float angleDeg = Random.Range(0f, 360f);
+                float radius = Mathf.Sqrt(Random.Range(minR * minR, maxR * maxR));
+                Vector3 candidate = PolarToFlatWorld(center, angleDeg, radius);
+
+                if (IsValidRadialCandidate(candidate, playerFlat, spacingSq, playerClearSq, existing))
+                {
+                    return candidate;
+                }
+
+                float nearestSq = ComputeNearestNeighborDistSq(candidate, existing);
+                if ((candidate - playerFlat).sqrMagnitude >= playerClearSq * 0.5f && nearestSq > bestMinDistSq)
+                {
+                    bestMinDistSq = nearestSq;
+                    bestFallback = candidate;
+                }
+            }
+
+            return bestFallback;
+        }
+
+        private static Vector3 PolarToFlatWorld(Vector3 center, float angleDeg, float radius)
+        {
+            float rad = angleDeg * Mathf.Deg2Rad;
+            return new Vector3(
+                center.x + Mathf.Sin(rad) * radius,
+                0f,
+                center.z + Mathf.Cos(rad) * radius
+            );
+        }
+
+        private static bool IsValidRadialCandidate(
+            Vector3 candidate,
+            Vector3 playerFlat,
+            float minSpacingSq,
+            float playerClearSq,
+            List<Vector3> existing)
+        {
+            if ((candidate - playerFlat).sqrMagnitude < playerClearSq) return false;
+
+            for (int i = 0; i < existing.Count; i++)
+            {
+                if ((candidate - existing[i]).sqrMagnitude < minSpacingSq)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static float ComputeNearestNeighborDistSq(Vector3 candidate, List<Vector3> existing)
+        {
+            if (existing.Count == 0) return float.MaxValue;
+            float minSq = float.MaxValue;
+            for (int i = 0; i < existing.Count; i++)
+            {
+                float sq = (candidate - existing[i]).sqrMagnitude;
+                if (sq < minSq) minSq = sq;
+            }
+            return minSq;
         }
 
         private Quaternion GetFacingPointRotation(Vector3 spawnPos, Vector3 targetPos)
@@ -680,6 +950,7 @@ namespace ODM101Draft
             giant.OnKilled -= HandleGiantKilled;
             giant.OnKilled += HandleGiantKilled;
             if (!_aliveGiants.Contains(giant)) _aliveGiants.Add(giant);
+            if (!_spawnedGiants.Contains(giant)) _spawnedGiants.Add(giant);
         }
 
         private void HandleGiantKilled(GiantEnemy giant)
@@ -704,8 +975,9 @@ namespace ODM101Draft
 
         private void UpdateScoreHud()
         {
+            int totalGiants = Mathf.Max(TotalWaveGiants, KillCount + _aliveGiants.Count);
             if (killsText != null) killsText.text = $"擊殺數：{KillCount}";
-            if (remainingText != null) remainingText.text = $"剩餘巨人：{_aliveGiants.Count}";
+            if (remainingText != null) remainingText.text = $"剩餘巨人：{_aliveGiants.Count} / {totalGiants}";
 
             if (areaClearBanner == null) return;
 
@@ -717,8 +989,6 @@ namespace ODM101Draft
             float secs = MatchElapsedSeconds - mins * 60f;
             string timeStr = $"{mins:00}:{secs:00.0}";
             int towerHpInt = Mathf.RoundToInt(CurrentTowerHP);
-
-            int totalGiants = Mathf.Max(TotalWaveGiants, KillCount + _aliveGiants.Count);
 
             switch (CurrentState)
             {

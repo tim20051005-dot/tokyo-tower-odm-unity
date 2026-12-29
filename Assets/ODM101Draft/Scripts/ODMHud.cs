@@ -60,6 +60,7 @@ namespace ODM101Draft
         private float _displayedSpeed;
         private float _sensToastTimer;
         private float _hpHealFlashTimer;
+        private int _lastDisplayedTotalGiants = -1;
 
         private void Awake()
         {
@@ -88,6 +89,12 @@ namespace ODM101Draft
             {
                 lightingController.OnLightingModeChanged += HandleLightingModeChanged;
             }
+            if (weatherService != null)
+            {
+                weatherService.OnWeatherModeChanged += HandleWeatherModeChanged;
+            }
+
+            UpdateControlsHintText();
         }
 
         private void OnDestroy()
@@ -104,6 +111,10 @@ namespace ODM101Draft
             {
                 lightingController.OnLightingModeChanged -= HandleLightingModeChanged;
             }
+            if (weatherService != null)
+            {
+                weatherService.OnWeatherModeChanged -= HandleWeatherModeChanged;
+            }
         }
 
         private void HandlePlayerHealed(float amount)
@@ -114,6 +125,13 @@ namespace ODM101Draft
         private void HandleLightingModeChanged(string moodLabel)
         {
             if (sensitivityToastText != null) sensitivityToastText.text = $"光影：{moodLabel}";
+            _sensToastTimer = sensitivityToastDuration;
+            if (sensitivityToastGroup != null) sensitivityToastGroup.alpha = 1f;
+        }
+
+        private void HandleWeatherModeChanged(string weatherLabel)
+        {
+            if (sensitivityToastText != null) sensitivityToastText.text = $"天氣：{weatherLabel}";
             _sensToastTimer = sensitivityToastDuration;
             if (sensitivityToastGroup != null) sensitivityToastGroup.alpha = 1f;
         }
@@ -136,7 +154,32 @@ namespace ODM101Draft
             UpdatePlayerHealthBar();
             UpdateTowerHealthBar();
             UpdateDangerWarning();
+            UpdateControlsHintText();
             UpdateWeatherPanel();
+        }
+
+        private void UpdateControlsHintText()
+        {
+            if (controlsHintText == null) return;
+
+            int totalGiants = 8;
+            if (gameManager != null)
+            {
+                totalGiants = gameManager.TotalWaveGiants > 0
+                    ? gameManager.TotalWaveGiants
+                    : Mathf.Max(1, gameManager.totalGiantCount);
+            }
+
+            if (totalGiants == _lastDisplayedTotalGiants) return;
+            _lastDisplayedTotalGiants = totalGiants;
+
+            controlsHintText.text =
+                "【立體機動操作提示】\n" +
+                "滑鼠：視角  |  WASD：移動\n" +
+                "按住右鍵：雙鋼索  |  Q / E：左 / 右鋼索\n" +
+                "左鍵：雙刀揮砍 / 鎖定後頸必殺斬\n" +
+                "Space：噴氣加速  |  [ / ]：調整靈敏度\n" +
+                $"R：重置 {totalGiants} 隻巨人  |  T：天氣  |  ESC：游標";
         }
 
         private void HandleSensitivityChanged(float multiplier)
@@ -323,12 +366,8 @@ namespace ODM101Draft
             if (weatherModeText != null)
             {
                 string modeLabel = weatherService.GetModeDisplayLabel();
-                weatherModeText.text = $"模式：{modeLabel}  ｜  [T] 切換Demo天氣";
-                weatherModeText.color = weatherService.CurrentMode == TokyoWeatherService.WeatherMode.DemoTyphoon
-                    ? new Color(1f, 0.56f, 0.25f, 1f)
-                    : (weatherService.CurrentMode == TokyoWeatherService.WeatherMode.DemoClearBreeze
-                        ? new Color(0.45f, 0.96f, 0.72f, 1f)
-                        : new Color(0.32f, 0.90f, 1f, 1f));
+                weatherModeText.text = $"模式：{modeLabel}  ｜  [T] 切換天氣";
+                weatherModeText.color = weatherService.GetModeAccentColor();
             }
 
             if (weatherDetailsText != null)
